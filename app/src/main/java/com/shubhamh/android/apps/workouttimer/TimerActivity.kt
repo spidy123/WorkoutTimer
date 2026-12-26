@@ -7,9 +7,13 @@ import android.view.MenuItem
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.ViewModelProviders
+import androidx.lifecycle.ViewModelProvider
 import com.airbnb.lottie.LottieAnimationView
 import com.google.android.material.button.MaterialButton
+import android.content.Intent
+import android.os.Build
+import android.content.pm.PackageManager
+import android.app.NotificationManager
 
 class TimerActivity : AppCompatActivity() {
     private lateinit var rippleView: RippleView
@@ -50,8 +54,7 @@ class TimerActivity : AppCompatActivity() {
             this.finish()
         }
 
-        timerViewModel =
-            ViewModelProviders.of(/* activity= */ this).get(TimerViewModel::class.java)
+        timerViewModel = ViewModelProvider(this).get(TimerViewModel::class.java)
         timerViewModel.apply {
             setsTimerLiveData.observe(this@TimerActivity, { updateUi(it) })
             restTimerLiveData.observe(this@TimerActivity, { updateUi(it) })
@@ -69,6 +72,41 @@ class TimerActivity : AppCompatActivity() {
             timerViewModel.startCountDownTimer()
             playVoice(TimerViewModel.State.WORKOUT_TIME)
             updateAnimation()
+        }
+        
+        requestNotificationPermission()
+    }
+    
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101)
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        timerViewModel.isAppInBackground = false
+        stopService(Intent(this, TimerService::class.java))
+        val notificationManager = getSystemService(NotificationManager::class.java)
+        notificationManager?.cancel(TimerService.NOTIFICATION_ID)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (isFinishing) {
+            timerViewModel.pauseTimer()
+            return
+        }
+        timerViewModel.isAppInBackground = true
+        val hasActiveTimers = timerViewModel.setWithTimerMap.value?.isNotEmpty() == true
+        if (!isTimerPaused && hasActiveTimers) {
+            val serviceIntent = Intent(this, TimerService::class.java).apply {
+                putExtra(TimerService.EXTRA_TITLE, "Timer")
+                putExtra(TimerService.EXTRA_CONTENT, "Running...")
+            }
+            ContextCompat.startForegroundService(this, serviceIntent)
         }
     }
 

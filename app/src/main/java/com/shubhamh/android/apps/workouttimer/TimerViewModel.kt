@@ -1,10 +1,17 @@
 package com.shubhamh.android.apps.workouttimer
 
+import android.app.Application
 import android.os.CountDownTimer
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.MutableLiveData
-import androidx.lifecycle.ViewModel
+import android.app.NotificationManager
+import androidx.core.app.NotificationCompat
+import android.content.Context
 
-class TimerViewModel: ViewModel() {
+class TimerViewModel(application: Application): AndroidViewModel(application) {
+    var isAppInBackground = false
+    
+    private val notificationManager = application.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private val _restTimerLiveData = MutableLiveData<Int>()
     val restTimerLiveData = _restTimerLiveData
 
@@ -59,6 +66,10 @@ class TimerViewModel: ViewModel() {
                 setWithTimer[setWithTimer.entries.first().key] = newTimerForSet
                 _setWithTimerMap.postValue(setWithTimer)
                 _setsCountLiveData.postValue((originalSizeOfMap + 1) - setWithTimer.size)
+                
+                if (isAppInBackground) {
+                    updateNotification("Workout Time", "$newTimerForSet seconds remaining")
+                }
             }
 
             override fun onFinish() {
@@ -86,6 +97,10 @@ class TimerViewModel: ViewModel() {
             override fun onTick(time: Long) {
                 val remainingRestTime = (time / MILLIS_IN_SECONDS).toInt()
                 _restTimerLiveData.postValue(remainingRestTime)
+                
+                if (isAppInBackground) {
+                    updateNotification("Rest Time", "$remainingRestTime seconds remaining")
+                }
             }
 
             override fun onFinish() {
@@ -113,6 +128,16 @@ class TimerViewModel: ViewModel() {
         } else {
             startCountDownTimer()
         }
+    }
+    
+    private fun updateNotification(title: String, content: String) {
+        val notification = NotificationCompat.Builder(getApplication(), TimerService.CHANNEL_ID)
+            .setContentTitle(title)
+            .setContentText(content)
+            .setSmallIcon(R.mipmap.app_logo_final_round)
+            .setOnlyAlertOnce(true)
+            .build()
+        notificationManager.notify(TimerService.NOTIFICATION_ID, notification)
     }
 
     companion object {
