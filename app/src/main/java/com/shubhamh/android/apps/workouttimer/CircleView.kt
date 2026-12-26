@@ -43,8 +43,8 @@ class CircleView(
         }
     }
 
-    override fun onDraw(canvas: Canvas?) {
+    override fun onDraw(canvas: Canvas) {
         val radius: Float = Math.min(width, height) / 2.toFloat()
-        canvas?.drawCircle(radius, radius, radius - rippleStrokeWidth, paint)
+        canvas.drawCircle(radius, radius, radius - rippleStrokeWidth, paint)
     }
 }
